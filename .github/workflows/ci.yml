@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install pytest
+      - name: Run test suite
+        run: python -m pytest tests/ -q
+      - name: Selfcheck (engine sanity vectors)
+        run: python scripts/recount.py selfcheck
+      - name: Demo - clean example must PASS (exit 0)
+        run: python scripts/recount.py scan examples/clean-report.md --data examples/sales.csv examples/events.jsonl
+      - name: Demo - drifted example must FAIL (exit 1)
+        run: |
+          if python scripts/recount.py scan examples/drifted-report.md --data examples/sales.csv examples/events.jsonl; then
+            echo "drifted example unexpectedly passed"; exit 1
+          fi
